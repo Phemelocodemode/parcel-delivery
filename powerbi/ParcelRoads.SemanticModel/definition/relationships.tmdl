@@ -1,0 +1,7 @@
+relationship dddc78f0-8679-57c0-9bad-4cb81a4c1796
+	fromColumn: Deliveries.Town
+	toColumn: Towns.Town
+
+relationship c21fc708-9269-5a2a-a135-d335edbef7fa
+	fromColumn: 'Van plan'.Trips
+	toColumn: Trips.Trips

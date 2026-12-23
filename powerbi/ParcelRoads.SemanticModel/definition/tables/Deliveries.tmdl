@@ -1,0 +1,223 @@
+table Deliveries
+	lineageTag: a1f459f7-f35e-50b7-88f6-288c36a94639
+
+	/// Share of parcels that came after the promised day
+	measure 'Late %' = DIVIDE(SUM(Deliveries[Late]), SUM(Deliveries[Parcels]))
+		formatString: 0.0%
+		lineageTag: e41141cc-80a8-5e50-a454-acd9c9661474
+
+	/// Every courier scored on the same mix of routes
+	measure 'Late %, same routes' =
+			VAR _t = ADDCOLUMNS(CALCULATETABLE(SUMMARIZE(Deliveries, Deliveries[Warehouse], Deliveries[Town]), REMOVEFILTERS(Deliveries[Courier])),
+			    "@w", CALCULATE(SUM(Deliveries[Parcels]), REMOVEFILTERS(Deliveries[Courier])), "@r", [Late %])
+			VAR _k = FILTER(_t, NOT ISBLANK([@r]))
+			RETURN DIVIDE(SUMX(_k, [@w] * [@r]), SUMX(_k, [@w]))
+		formatString: 0.0%
+		lineageTag: 91fcba52-cc75-571c-8188-fd72e977c1f7
+
+	/// Share of the courier's parcels that go to Kimberley, Polokwane, George or Mthatha
+	measure 'Share to small towns' = DIVIDE(CALCULATE(SUM(Deliveries[Parcels]), KEEPFILTERS(Towns[Town] IN {"Kimberley", "Polokwane", "George", "Mthatha"})), SUM(Deliveries[Parcels]))
+		formatString: 0%
+		lineageTag: c8983a20-89d6-5f83-a3d3-bcfdd4819ee8
+
+	measure 'Hours: Packing' = DIVIDE(SUM(Deliveries[Packing]), SUM(Deliveries[Timed]))
+		formatString: 0.0
+		lineageTag: 0697184c-4a24-5268-a6b5-009b5b99c304
+
+	measure 'Hours: Wait for truck' = DIVIDE(SUM(Deliveries[Wait for truck]), SUM(Deliveries[Timed]))
+		formatString: 0.0
+		lineageTag: 64ea712e-8c80-5f69-a43d-6fde95f0eaa8
+
+	measure 'Hours: Road' = DIVIDE(SUM(Deliveries[Road]), SUM(Deliveries[Timed]))
+		formatString: 0.0
+		lineageTag: 53e40e68-b246-501d-afc0-d4dd2e994eaa
+
+	measure 'Hours: Wait for van' = DIVIDE(SUM(Deliveries[Wait for van]), SUM(Deliveries[Timed]))
+		formatString: 0.0
+		lineageTag: dbeb5ac4-f441-53a9-949d-34438f9b85bd
+
+	measure 'Hours: Door' = DIVIDE(SUM(Deliveries[Door]), SUM(Deliveries[Timed]))
+		formatString: 0.0
+		lineageTag: 115e335b-c40c-5172-9014-76e55ef055cf
+
+	measure 'Graphic: map' =
+			VAR _t = ADDCOLUMNS(FILTER(VALUES(Towns[Town]), CALCULATE(SUM(Deliveries[Parcels])) > 0), "@v", [Late %] + 0, "@n", CALCULATE(SUM(Deliveries[Parcels])), "@x", CALCULATE(MAX(Towns[X])), "@y", CALCULATE(MAX(Towns[Y])), "@dx", CALCULATE(MAX(Towns[DX])), "@dy", CALCULATE(MAX(Towns[DY])), "@a", CALCULATE(MAX(Towns[Anchor])))
+			VAR _max = MAXX(_t, [@n]) VAR _all = SUMX(_t, [@n]) VAR _lates = SUMX(_t, [@n] * [@v])
+			VAR _bad = FILTER(_t, [@v] >= 0.1)
+			VAR _pins = CONCATENATEX(_t, VAR _b = [@v] >= 0.1 RETURN
+			    IF(_b, "<path d='M" & [@x] & "," & ([@y] - 19) & " l20,33 h-40z' fill='#FFF' stroke='#D7263D' stroke-width='5' stroke-linejoin='round'/><text x='" & [@x] & "' y='" & ([@y] + 10) & "' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='14' font-weight='700' text-anchor='middle' fill='#20262E'>" & FORMAT([@v] * 100, "0", "en-US") & "</text>",
+			        "<circle cx='" & [@x] & "' cy='" & [@y] & "' r='" & (7 + INT(DIVIDE([@n], _max) * 7)) & "' fill='#FFF' stroke='#0B57A4' stroke-width='4'/>")
+			    & "<text x='" & ([@x] + [@dx]) & "' y='" & ([@y] + [@dy]) & "' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='14' font-weight='" & IF(_b, 700, 400) & "' text-anchor='" & [@a] & "' fill='#20262E'>" & Towns[Town] & "</text>", "", [@v])
+			VAR _c = COUNTROWS(_bad) + 0
+			VAR _say = IF(_c = 0, "No town has 10 or more late parcels out of 100", _c & IF(_c = 1, " town gets ", " towns get ") & FORMAT(DIVIDE(SUMX(_bad, [@n]), _all), "0%", "en-US") & " of the parcels, but " & FORMAT(DIVIDE(SUMX(_bad, [@n] * [@v]), _lates), "0%", "en-US") & " of the late ones")
+			VAR _svg = "<svg xmlns='http://www.w3.org/2000/svg' width='640' height='720' viewBox='0 0 640 720'>" & "<path d='M35,374 L66,441 L98,505 L102,542 L87,564 L105,610 L138,627 L163,635 L206,618 L253,606 L289,606 L336,610 L368,601 L397,591 L447,561 L487,517 L530,475 L559,429 L588,387 L613,361 L627,300 L598,298 L591,260 L593,197 L570,113 L501,102 L458,125 L415,168 L372,214 L361,252 L303,250 L264,239 L224,298 L188,300 L163,214 L163,366 L127,387 L69,378 Z' fill='#F4E2BC' stroke='#FFF' stroke-width='5' stroke-linejoin='round'/><path d='M418,416 L451,380 L494,399 L501,425 L465,456 L429,446 Z' fill='#DDEDF3'/><path d='M555,277 L586,264 L591,302 L562,315 Z' fill='#DDEDF3'/><defs><path id='N1' d='M109,597 L184,568 L256,530 L343,458 L386,395 L422,332 L451,277 L463,246 L503,176' fill='none' stroke-linejoin='round' stroke-linecap='round'/><path id='N3' d='M451,277 L490,357 L530,408 L559,427' fill='none' stroke-linejoin='round' stroke-linecap='round'/><path id='N4' d='M463,246 L559,241' fill='none' stroke-linejoin='round' stroke-linecap='round'/><path id='N2' d='M109,597 L177,606 L251,599 L364,597 L447,559 L480,500 L537,458 L559,427' fill='none' stroke-linejoin='round' stroke-linecap='round'/><path id='N12' d='M451,277 L334,380 L267,492 L251,599' fill='none' stroke-linejoin='round' stroke-linecap='round'/></defs><g stroke='#FFF' stroke-width='13' ><use href='#N1'/><use href='#N3'/><use href='#N4'/><use href='#N2'/><use href='#N12'/></g><g stroke='#4B5159' stroke-width='9' ><use href='#N1'/><use href='#N3'/><use href='#N4'/><use href='#N2'/><use href='#N12'/></g><g stroke='#FFC629' stroke-width='1.6' stroke-dasharray='7 6'><use href='#N1'/><use href='#N3'/><use href='#N4'/><use href='#N2'/><use href='#N12'/></g><path d='M285,482 h30 v14 q0,8 -15,13 q-15,-5 -15,-13Z' fill='#0B57A4' stroke='#FFF' stroke-width='2'/><text x='300' y='499' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='12' font-weight='700' fill='#FFF' text-anchor='middle'>N1</text><path d='M495,370 h30 v14 q0,8 -15,13 q-15,-5 -15,-13Z' fill='#0B57A4' stroke='#FFF' stroke-width='2'/><text x='510' y='387' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='12' font-weight='700' fill='#FFF' text-anchor='middle'>N3</text><path d='M497,231 h30 v14 q0,8 -15,13 q-15,-5 -15,-13Z' fill='#0B57A4' stroke='#FFF' stroke-width='2'/><text x='512' y='248' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='12' font-weight='700' fill='#FFF' text-anchor='middle'>N4</text><path d='M393,566 h30 v14 q0,8 -15,13 q-15,-5 -15,-13Z' fill='#0B57A4' stroke='#FFF' stroke-width='2'/><text x='408' y='583' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='12' font-weight='700' fill='#FFF' text-anchor='middle'>N2</text><path d='M285,425 h30 v14 q0,8 -15,13 q-15,-5 -15,-13Z' fill='#0B57A4' stroke='#FFF' stroke-width='2'/><text x='300' y='442' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='12' font-weight='700' fill='#FFF' text-anchor='middle'>N12</text><circle r='4' fill='#D7263D'><animateMotion path='M109,597 L184,568 L256,530 L343,458 L386,395 L422,332 L451,277 L463,246 L503,176' dur='5s' repeatCount='2' fill='freeze'/></circle><circle r='4' fill='#D7263D'><animateMotion path='M451,277 L490,357 L530,408 L559,427' dur='3s' repeatCount='2' fill='freeze'/></circle><circle r='4' fill='#D7263D'><animateMotion path='M109,597 L177,606 L251,599 L364,597 L447,559 L480,500 L537,458 L559,427' dur='6s' repeatCount='2' fill='freeze'/></circle>" & _pins & "<text x='28' y='56' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='34' font-weight='700' fill='#20262E' text-anchor='start'>Where do parcels</text>" & "<text x='28' y='94' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='34' font-weight='700' fill='#20262E' text-anchor='start'>run late?</text>" & "<text x='28' y='122' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='14' font-weight='400' fill='#52606B' text-anchor='start'>" & FORMAT(_all, "#,0", "en-US") & " parcels, promised and checked" & "</text>" & "<path d='M40,148 l11,18 h-22z' fill='#FFF' stroke='#D7263D' stroke-width='3.5' stroke-linejoin='round'/>" & "<text x='60' y='164' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='13' font-weight='400' fill='#52606B' text-anchor='start'>10 or more late out of 100</text>" & "<rect x='24' y='664' width='592' height='40' rx='8' fill='#FFF'/>" & "<text x='320' y='690' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='17' font-weight='700' fill='#20262E' text-anchor='middle'>" & _say & "</text>" & "</svg>"
+			RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(_svg, "%", "%25"), "#", "%23")
+		displayFolder: Graphics
+		lineageTag: 7a3fc352-a224-51d8-9bc7-f95b667f7693
+		dataCategory: ImageUrl
+
+	measure 'Graphic: road sign' =
+			VAR _t0 = ADDCOLUMNS(FILTER(VALUES(Towns[Town]), CALCULATE(SUM(Deliveries[Parcels])) > 0), "@v", [Late %] + 0, "@n", CALCULATE(SUM(Deliveries[Parcels])), "@x", CALCULATE(MAX(Towns[X])), "@y", CALCULATE(MAX(Towns[Y])), "@dx", CALCULATE(MAX(Towns[DX])), "@dy", CALCULATE(MAX(Towns[DY])), "@a", CALCULATE(MAX(Towns[Anchor])))
+			VAR _t = ADDCOLUMNS(_t0, "@k", RANKX(_t0, [@v] + [@n] / 1000000000, , DESC) - 1)
+			VAR _rows = CONCATENATEX(_t, VAR _x = 32 + INT([@k] / 6) * 286 VAR _y = 90 + MOD([@k], 6) * 37 VAR _b = [@v] >= 0.1 RETURN
+			    IF(_b, "<rect x='" & (_x - 10) & "' y='" & (_y - 24) & "' width='266' height='33' rx='6' fill='#FFC629'/>", "") & "<text x='" & _x & "' y='" & _y & "' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='21' font-weight='600' fill='" & IF(_b, "#20262E", "#FFFFFF") & "'>" & Towns[Town] & "</text><text x='" & (_x + 244) & "' y='" & _y & "' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='22' font-weight='700' text-anchor='end' fill='" & IF(_b, "#20262E", "#FFFFFF") & "'>" & FORMAT([@v] * 100, "0", "en-US") & "</text>", "", [@k])
+			VAR _svg = "<svg xmlns='http://www.w3.org/2000/svg' width='592' height='330' viewBox='0 0 592 330'>" & "<rect x='52' y='296' width='12' height='32' fill='#8A939B'/><rect x='528' y='296' width='12' height='32' fill='#8A939B'/><rect x='2' y='2' width='588' height='300' rx='16' fill='#0B57A4'/><rect x='8' y='8' width='576' height='288' rx='11' fill='none' stroke='#FFF' stroke-width='3'/>" & "<text x='30' y='46' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='18' font-weight='700' fill='#FFFFFF' text-anchor='start'>Late parcels out of 100</text>" & _rows & "</svg>"
+			RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(_svg, "%", "%25"), "#", "%23")
+		displayFolder: Graphics
+		lineageTag: fb1121fd-d6d5-589d-935e-e29cf309d8a1
+		dataCategory: ImageUrl
+
+	measure 'Graphic: journey' =
+			VAR _all = [Hours: Packing] + [Hours: Wait for truck] + [Hours: Road] + [Hours: Wait for van] + [Hours: Door]
+			VAR _h0 = [Hours: Packing]
+			VAR _h1 = [Hours: Wait for truck]
+			VAR _h2 = [Hours: Road]
+			VAR _h3 = [Hours: Wait for van]
+			VAR _h4 = [Hours: Door]
+			VAR _x0 = 2
+			VAR _x1 = _x0 + INT(DIVIDE(_h0, _all) * 588)
+			VAR _x2 = _x1 + INT(DIVIDE(_h1, _all) * 588)
+			VAR _x3 = _x2 + INT(DIVIDE(_h2, _all) * 588)
+			VAR _x4 = _x3 + INT(DIVIDE(_h3, _all) * 588)
+			VAR _x5 = _x4 + INT(DIVIDE(_h4, _all) * 588)
+			VAR _svg = "<svg xmlns='http://www.w3.org/2000/svg' width='592' height='200' viewBox='0 0 592 200'>" & "<text x='2' y='26' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='22' font-weight='700' fill='#20262E' text-anchor='start'>Parcels don't drive slowly. They wait.</text>" & "<text x='2' y='48' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='14' font-weight='400' fill='#52606B' text-anchor='start'>" & "An average parcel takes " & FORMAT(_all, "0", "en-US") & " hours. It is on the road for " & FORMAT(_h2, "0", "en-US") & " of them" & "</text>" & "<rect x='" & _x0 & "' y='116' width='" & (_x1 - _x0) & "' height='44' fill='#4B5159' stroke='#FFF' stroke-width='3'/><g font-family='Bahnschrift,DIN,Segoe UI,Arial' text-anchor='middle' font-weight='600'><text x='" & INT((_x0 + _x1) / 2) & "' y='145' font-size='19' fill='#FFFFFF'>" & FORMAT(_h0, "0", "en-US") & "h</text><text x='" & INT((_x0 + _x1) / 2) & "' y='178' font-size='13' fill='#20262E'>Packing</text><text x='" & INT((_x0 + _x1) / 2) & "' y='193' font-size='13' fill='#20262E'></text></g>" & "<rect x='" & _x1 & "' y='116' width='" & (_x2 - _x1) & "' height='44' fill='#4B5159' stroke='#FFF' stroke-width='3'/><g font-family='Bahnschrift,DIN,Segoe UI,Arial' text-anchor='middle' font-weight='600'><text x='" & INT((_x1 + _x2) / 2) & "' y='145' font-size='19' fill='#FFFFFF'>" & FORMAT(_h1, "0", "en-US") & "h</text><text x='" & INT((_x1 + _x2) / 2) & "' y='178' font-size='13' fill='#20262E'>Waiting</text><text x='" & INT((_x1 + _x2) / 2) & "' y='193' font-size='13' fill='#20262E'>for a truck</text></g>" & "<rect x='" & _x2 & "' y='116' width='" & (_x3 - _x2) & "' height='44' fill='#FFC629' stroke='#FFF' stroke-width='3'/><g font-family='Bahnschrift,DIN,Segoe UI,Arial' text-anchor='middle' font-weight='600'><text x='" & INT((_x2 + _x3) / 2) & "' y='145' font-size='19' fill='#20262E'>" & FORMAT(_h2, "0", "en-US") & "h</text><text x='" & INT((_x2 + _x3) / 2) & "' y='178' font-size='13' fill='#20262E'>On the</text><text x='" & INT((_x2 + _x3) / 2) & "' y='193' font-size='13' fill='#20262E'>road</text></g>" & "<rect x='" & _x3 & "' y='116' width='" & (_x4 - _x3) & "' height='44' fill='#4B5159' stroke='#FFF' stroke-width='3'/><g font-family='Bahnschrift,DIN,Segoe UI,Arial' text-anchor='middle' font-weight='600'><text x='" & INT((_x3 + _x4) / 2) & "' y='145' font-size='19' fill='#FFFFFF'>" & FORMAT(_h3, "0", "en-US") & "h</text><text x='" & INT((_x3 + _x4) / 2) & "' y='178' font-size='13' fill='#20262E'>Waiting</text><text x='" & INT((_x3 + _x4) / 2) & "' y='193' font-size='13' fill='#20262E'>for a van</text></g>" & "<rect x='" & _x4 & "' y='116' width='" & (_x5 - _x4) & "' height='44' fill='#4B5159' stroke='#FFF' stroke-width='3'/><g font-family='Bahnschrift,DIN,Segoe UI,Arial' text-anchor='middle' font-weight='600'><text x='" & INT((_x4 + _x5) / 2) & "' y='145' font-size='19' fill='#FFFFFF'>" & FORMAT(_h4, "0", "en-US") & "h</text><text x='" & INT((_x4 + _x5) / 2) & "' y='178' font-size='13' fill='#20262E'>At the</text><text x='" & INT((_x4 + _x5) / 2) & "' y='193' font-size='13' fill='#20262E'>door</text></g>" & "<defs><g id='van'><rect x='0' y='4' width='54' height='34' rx='3' fill='#D7263D'/><path d='M56,14 h16 l12,13 v11 h-28z' fill='#D7263D'/><path d='M61,18 h9 l8,9 h-17z' fill='#DDEDF3'/><circle cx='16' cy='41' r='8' fill='#20262E'/><circle cx='66' cy='41' r='8' fill='#20262E'/><circle cx='16' cy='41' r='3' fill='#FFF'/><circle cx='66' cy='41' r='3' fill='#FFF'/></g></defs><g>" & "<use href='#van' transform='translate(" & (INT((_x2 + _x3) / 2) - 42) & ",65)'/>" & "</g>" & "</svg>"
+			RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(_svg, "%", "%25"), "#", "%23")
+		displayFolder: Graphics
+		lineageTag: 1d775bcd-af12-581b-8533-131e126a1a8a
+		dataCategory: ImageUrl
+
+	measure 'Graphic: crossing roads' =
+			VAR _t0 = ADDCOLUMNS(CALCULATETABLE(VALUES(Deliveries[Courier]), ALLSELECTED(Deliveries[Courier])), "@s", [Late %] + 0, "@f", [Late %, same routes] + 0)
+			VAR _t = ADDCOLUMNS(_t0, "@a", RANKX(_t0, [@s] + [@f] / 100000, , ASC) - 1, "@b", RANKX(_t0, [@f] + [@s] / 100000, , ASC) - 1)
+			VAR _w = MAXX(TOPN(1, _t, [@f], ASC), Deliveries[Courier]) VAR _seen = MAXX(FILTER(_t, Deliveries[Courier] = _w), [@a]) + 1
+			VAR _lines = CONCATENATEX(_t, VAR _p = "M250," & (152 + [@a] * 62) & " C430," & (152 + [@a] * 62) & " 430," & (152 + [@b] * 62) & " 610," & (152 + [@b] * 62) RETURN
+			    "<path d='" & _p & "' fill='none' stroke='#FFF' stroke-width='24'/><path d='" & _p & "' fill='none' stroke='" & IF(Deliveries[Courier] = _w, "#D7263D", "#4B5159") & "' stroke-width='18'/><path d='" & _p & "' fill='none' stroke='" & IF(Deliveries[Courier] = _w, "#FFFFFF", "#FFC629") & "' stroke-width='2' stroke-dasharray='12 9'/>", "", [@b], DESC)
+			VAR _ends = CONCATENATEX(_t, VAR _c = IF(Deliveries[Courier] = _w, "#D7263D", "#20262E") VAR _y1 = 152 + [@a] * 62 VAR _y2 = 152 + [@b] * 62 RETURN
+			    "<g font-family='Bahnschrift,DIN,Segoe UI,Arial' font-weight='700' fill='" & _c & "'><text x='138' y='" & (_y1 + 7) & "' font-size='20' text-anchor='end'>" & Deliveries[Courier] & "</text><text x='236' y='" & (_y1 + 7) & "' font-size='20' text-anchor='end'>" & FORMAT([@s], "0.0%", "en-US") & "</text><text x='720' y='" & (_y2 + 7) & "' font-size='20'>" & FORMAT([@f], "0.0%", "en-US") & "</text></g><use href='#" & IF(Deliveries[Courier] = _w, "vr", "vb") & "' x='622' y='" & (_y2 - 26) & "'/>", "")
+			VAR _svg = "<svg xmlns='http://www.w3.org/2000/svg' width='860' height='450' viewBox='0 0 860 450'>" & "<defs><g id='vr'><rect x='0' y='4' width='54' height='34' rx='3' fill='#D7263D'/><path d='M56,14 h16 l12,13 v11 h-28z' fill='#D7263D'/><path d='M61,18 h9 l8,9 h-17z' fill='#DDEDF3'/><circle cx='16' cy='41' r='8' fill='#20262E'/><circle cx='66' cy='41' r='8' fill='#20262E'/><circle cx='16' cy='41' r='3' fill='#FFF'/><circle cx='66' cy='41' r='3' fill='#FFF'/></g><g id='vb'><rect x='0' y='4' width='54' height='34' rx='3' fill='#0B57A4'/><path d='M56,14 h16 l12,13 v11 h-28z' fill='#0B57A4'/><path d='M61,18 h9 l8,9 h-17z' fill='#DDEDF3'/><circle cx='16' cy='41' r='8' fill='#20262E'/><circle cx='66' cy='41' r='8' fill='#20262E'/><circle cx='16' cy='41' r='3' fill='#FFF'/><circle cx='66' cy='41' r='3' fill='#FFF'/></g></defs>" & "<text x='28' y='52' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='32' font-weight='700' fill='#20262E' text-anchor='start'>Who is the best courier?</text>" & "<text x='28' y='92' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='15' font-weight='600' fill='#52606B' text-anchor='start'>Late parcels, as everyone sees it</text>" & "<text x='832' y='92' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='15' font-weight='600' fill='#52606B' text-anchor='end'>Late parcels, if all drove the same routes</text>" & _lines & _ends & "<rect x='780' y='128' width='56' height='28' rx='6' fill='#FFC629'/>" & "<text x='808' y='148' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='15' font-weight='700' fill='#20262E' text-anchor='middle'>best</text>" & "<text x='28' y='440' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='17' font-weight='700' fill='#20262E' text-anchor='start'>" & IF(_seen = 1, _w & " looks best and is the best.", _w & " looks number " & _seen & " out of " & COUNTROWS(_t) & ", but on equal routes it is the best.") & "</text>" & "</svg>"
+			RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(_svg, "%", "%25"), "#", "%23")
+		displayFolder: Graphics
+		lineageTag: 93832427-013a-56e8-afab-6fd4aba1ee94
+		dataCategory: ImageUrl
+
+	measure 'Graphic: hard roads' =
+			VAR _t = ADDCOLUMNS(VALUES(Deliveries[Courier]), "@f", [Late %, same routes], "@h", [Share to small towns])
+			VAR _w = MAXX(TOPN(1, _t, [@f], ASC), Deliveries[Courier]) VAR _h = MAXX(FILTER(_t, Deliveries[Courier] = _w), [@h])
+			VAR _o = CALCULATE([Share to small towns], Deliveries[Courier] <> _w)
+			VAR _svg = "<svg xmlns='http://www.w3.org/2000/svg' width='364' height='250' viewBox='0 0 364 250'>" & "<rect x='52' y='218' width='12' height='30' fill='#8A939B'/><rect x='300' y='218' width='12' height='30' fill='#8A939B'/><rect x='2' y='2' width='360' height='222' rx='16' fill='#0B57A4'/><rect x='8' y='8' width='348' height='210' rx='11' fill='none' stroke='#FFF' stroke-width='3'/>" & "<text x='26' y='46' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='20' font-weight='700' fill='#FFFFFF' text-anchor='start'>" & "Why does " & _w & " look bad?" & "</text>" & "<text x='26' y='74' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='13' font-weight='400' fill='#CFE3F5' text-anchor='start'>Parcels that go to the four small towns</text>" & "<rect x='18' y='92' width='328' height='52' rx='6' fill='#FFC629'/>" & "<text x='30' y='126' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='22' font-weight='700' fill='#20262E' text-anchor='start'>" & _w & "</text>" & "<text x='334' y='128' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='32' font-weight='700' fill='#20262E' text-anchor='end'>" & FORMAT(_h, "0%", "en-US") & "</text>" & "<text x='30' y='186' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='22' font-weight='600' fill='#FFFFFF' text-anchor='start'>The other four</text>" & "<text x='334' y='188' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='32' font-weight='700' fill='#FFFFFF' text-anchor='end'>" & FORMAT(_o, "0%", "en-US") & "</text>" & "</svg>"
+			RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(_svg, "%", "%25"), "#", "%23")
+		displayFolder: Graphics
+		lineageTag: 3d4c9711-db87-5825-83a9-07015eaf7b11
+		dataCategory: ImageUrl
+
+	measure 'Graphic: lockers' =
+			VAR _h = CALCULATE([Late %], Deliveries[Deliver to] = "Home") VAR _l = CALCULATE([Late %], Deliveries[Deliver to] = "Locker")
+			VAR _m = DIVIDE(CALCULATE(SUM(Deliveries[Missed first visit]), Deliveries[Deliver to] = "Home"), CALCULATE(SUM(Deliveries[Parcels]), Deliveries[Deliver to] = "Home"))
+			VAR _svg = "<svg xmlns='http://www.w3.org/2000/svg' width='364' height='330' viewBox='0 0 364 330'>" & "<rect x='2' y='2' width='360' height='326' rx='12' fill='#FFF'/>" & "<text x='24' y='40' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='20' font-weight='700' fill='#20262E' text-anchor='start'>A locker is always home</text>" & "<text x='24' y='64' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='13' font-weight='400' fill='#52606B' text-anchor='start'>" & "At a house, " & FORMAT(_m * 100, "0", "en-US") & " of 100 first visits find nobody" & "</text>" & "<g transform='translate(40,92)'><path d='M0,44 L48,4 L96,44' fill='none' stroke='#D7263D' stroke-width='9' stroke-linejoin='round' stroke-linecap='round'/><rect x='14' y='42' width='68' height='54' fill='#F4E2BC'/><rect x='38' y='60' width='22' height='36' fill='#4B5159'/></g><g transform='translate(226,96)'><rect x='0' y='0' width='92' height='92' rx='5' fill='#0B57A4'/><rect x='7' y='7' width='23' height='23' rx='2' fill='#FFFFFF'/><rect x='7' y='35' width='23' height='23' rx='2' fill='#FFFFFF'/><rect x='7' y='63' width='23' height='23' rx='2' fill='#FFFFFF'/><rect x='35' y='7' width='23' height='23' rx='2' fill='#FFFFFF'/><rect x='35' y='35' width='23' height='23' rx='2' fill='#FFC629'/><rect x='35' y='63' width='23' height='23' rx='2' fill='#FFFFFF'/><rect x='63' y='7' width='23' height='23' rx='2' fill='#FFFFFF'/><rect x='63' y='35' width='23' height='23' rx='2' fill='#FFFFFF'/><rect x='63' y='63' width='23' height='23' rx='2' fill='#FFFFFF'/></g>" & "<text x='88' y='236' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='34' font-weight='700' fill='#D7263D' text-anchor='middle'>" & FORMAT(_h, "0.0%", "en-US") & "</text>" & "<text x='272' y='236' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='34' font-weight='700' fill='#0B57A4' text-anchor='middle'>" & FORMAT(_l, "0.0%", "en-US") & "</text>" & "<text x='88' y='262' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='14' font-weight='600' fill='#20262E' text-anchor='middle'>late at home</text>" & "<text x='272' y='262' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='14' font-weight='600' fill='#20262E' text-anchor='middle'>late in a locker</text>" & "</svg>"
+			RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(_svg, "%", "%25"), "#", "%23")
+		displayFolder: Graphics
+		lineageTag: 6c502e81-1f89-5991-8983-2b9d3ade2ddf
+		dataCategory: ImageUrl
+
+	column Month
+		dataType: dateTime
+		formatString: mmm yy
+		lineageTag: 6450d41d-0af5-5509-9034-39797b0d5597
+		summarizeBy: none
+		sourceColumn: month
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column Warehouse
+		dataType: string
+		lineageTag: e338e32e-1ea1-5239-abcb-226c676419ac
+		summarizeBy: none
+		sourceColumn: warehouse
+
+	column Town
+		dataType: string
+		isHidden
+		lineageTag: 8d5866c8-31c8-5146-8ef2-ec37b66110c2
+		summarizeBy: none
+		sourceColumn: town
+
+	column Courier
+		dataType: string
+		lineageTag: 45673cb7-8c0e-5b13-ab19-4ddc696b1673
+		summarizeBy: none
+		sourceColumn: courier
+
+	column 'Deliver to'
+		dataType: string
+		lineageTag: e967fa98-7642-57cd-907f-992b00e50bbf
+		summarizeBy: none
+		sourceColumn: deliver_to
+
+	column Parcels
+		dataType: int64
+		lineageTag: 3da80b76-e182-5f91-8097-5a7d8ea049ef
+		summarizeBy: none
+		sourceColumn: parcels
+
+	column Late
+		dataType: int64
+		lineageTag: af8960fe-4e70-5429-87ff-5f6280cdbda0
+		summarizeBy: none
+		sourceColumn: late
+
+	column 'Missed first visit'
+		dataType: int64
+		lineageTag: 14db6fcc-c552-57ea-9406-534ccca1f7e5
+		summarizeBy: none
+		sourceColumn: missed_first_visit
+
+	column Timed
+		dataType: int64
+		isHidden
+		lineageTag: 0ff9c6d8-0604-547d-bd5d-fd12a7003e0b
+		summarizeBy: none
+		sourceColumn: timed
+
+	column Packing
+		dataType: double
+		isHidden
+		lineageTag: 0586decc-9c0d-5f67-9566-6bd0ee1b363c
+		summarizeBy: none
+		sourceColumn: packing
+
+	column 'Wait for truck'
+		dataType: double
+		isHidden
+		lineageTag: 7ae52b50-6f34-50ce-8868-40f5793c3291
+		summarizeBy: none
+		sourceColumn: wait_truck
+
+	column Road
+		dataType: double
+		isHidden
+		lineageTag: 6e55c211-5c45-5086-b41f-bdb10a84a3c8
+		summarizeBy: none
+		sourceColumn: road
+
+	column 'Wait for van'
+		dataType: double
+		isHidden
+		lineageTag: fcab8cda-b4bf-546c-ba24-f9e9dd96c58d
+		summarizeBy: none
+		sourceColumn: wait_van
+
+	column Door
+		dataType: double
+		isHidden
+		lineageTag: b6a234d4-441f-5073-9e93-b9b5d50c93c9
+		summarizeBy: none
+		sourceColumn: door
+
+	partition Deliveries = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Database(Server, Database),
+				    View = Source{[Schema="report", Item="deliveries"]}[Data]
+				in
+				    View

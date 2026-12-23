@@ -1,0 +1,17 @@
+table Trips
+	lineageTag: 8d1e37d2-2546-5113-95f8-e30c444a7be5
+
+	column Trips
+		dataType: int64
+		isKey
+		lineageTag: 800f7076-5baf-50be-abef-22273148b4a5
+		summarizeBy: none
+		sourceColumn: Trips
+
+	partition Trips = m
+		mode: import
+		source =
+				let
+				    Source = #table(type table [Trips = Int64.Type], {{2}, {3}, {4}, {5}})
+				in
+				    Source

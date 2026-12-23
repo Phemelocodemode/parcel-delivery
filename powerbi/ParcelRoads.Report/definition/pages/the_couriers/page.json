@@ -1,0 +1,35 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/page/2.0.0/schema.json",
+  "name": "the_couriers",
+  "displayName": "The couriers",
+  "displayOption": "FitToPage",
+  "height": 720,
+  "width": 1280,
+  "visualInteractions": [
+    {
+      "source": "by_town",
+      "target": "by_share",
+      "type": "NoFilter"
+    },
+    {
+      "source": "by_town",
+      "target": "hard",
+      "type": "NoFilter"
+    },
+    {
+      "source": "by_share",
+      "target": "by_town",
+      "type": "DataFilter"
+    },
+    {
+      "source": "by_share",
+      "target": "roads",
+      "type": "NoFilter"
+    },
+    {
+      "source": "by_share",
+      "target": "hard",
+      "type": "NoFilter"
+    }
+  ]
+}

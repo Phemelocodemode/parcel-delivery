@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Report",
+    "displayName": "ParcelRoads"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "6a5dfe0f-cc07-51cb-93e2-119ef2d3fcdb"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "SemanticModel",
+    "displayName": "ParcelRoads"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "66b0feac-59f2-54db-a9fb-ecd2b77a814d"
+  }
+}

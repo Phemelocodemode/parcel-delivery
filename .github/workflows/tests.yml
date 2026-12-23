@@ -1,0 +1,55 @@
+# Builds everything from scratch on a clean machine: Azurite for the storage, SQL Server for the database.
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Start Azurite, the practice version of Azure Storage
+        run: |
+          npm ci --no-fund --no-audit
+          nohup npx azurite --silent --location data/azurite --skipApiVersionCheck > /dev/null 2>&1 &
+
+      - name: Start SQL Server (the password is made up here and dies with this machine)
+        run: |
+          PW="Aa1!$(openssl rand -hex 16)"
+          echo "::add-mask::$PW"
+          docker run -d --name sql -e ACCEPT_EULA=Y -e MSSQL_PID=Express -e MSSQL_SA_PASSWORD="$PW" -p 1433:1433 mcr.microsoft.com/mssql/server:2022-latest
+          echo "SQLSERVER=Server=localhost,1433;UID=sa;PWD=$PW;Encrypt=yes;TrustServerCertificate=yes" >> "$GITHUB_ENV"
+          for i in $(seq 60); do docker logs sql 2>&1 | grep -q "Recovery is complete" && exit 0; sleep 2; done
+          docker logs sql; exit 1
+
+      - name: Load six months first
+        run: |
+          python -W ignore pipeline/generate.py
+          python -W ignore pipeline/upload.py --until 2026-05
+          python -W ignore pipeline/clean.py
+          python -W ignore pipeline/load.py
+
+      - name: Then the rest, and test everything
+        run: python run.py --keep-data
+
+      - name: Run it again (nothing may be added or changed)
+        run: python run.py --keep-data | tee again.txt && grep -q "0 parcels added, 0 updated" again.txt
+
+      - name: Results must match the published ones
+        run: git diff --exit-code analysis/results.md

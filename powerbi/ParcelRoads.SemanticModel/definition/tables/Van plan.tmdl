@@ -1,0 +1,152 @@
+table 'Van plan'
+	lineageTag: fc744ab8-4e0c-5518-afc3-fed87ccb7ca3
+
+	/// Late parcels in the test months, August to November 2026
+	measure 'Late with these days' = DIVIDE(SUMX('Van plan', 'Van plan'[Late share] * 'Van plan'[Parcels]), SUM('Van plan'[Parcels]))
+		formatString: 0.0%
+		lineageTag: 27a0ba5a-ecd9-591f-bbf2-77d9ea9ae448
+
+	measure 'Trips chosen' = SELECTEDVALUE(Trips[Trips], 3)
+		formatString: 0
+		lineageTag: df409f3a-e77b-512f-ae80-9656fe64bbd5
+
+	measure 'Late today' = CALCULATE([Late with these days], REMOVEFILTERS(Trips), REMOVEFILTERS('Van plan'[Days]), 'Van plan'[Is today] = 1)
+		formatString: 0.0%
+		lineageTag: f88eedb3-66fc-57a3-bbca-72e4c3b4095f
+
+	measure 'Late, best days' = VAR _n = [Trips chosen] RETURN CALCULATE([Late with these days], REMOVEFILTERS(Trips), REMOVEFILTERS('Van plan'[Days]), 'Van plan'[Is best] = 1, 'Van plan'[Trips] = _n)
+		formatString: 0.0%
+		lineageTag: 7eae8ba1-1bde-5449-ae38-d7859f7a33cf
+
+	measure 'Graphic: timetable' =
+			VAR _n = [Trips chosen]
+			VAR _t0 = ADDCOLUMNS(CALCULATETABLE(VALUES('Van plan'[Town]), REMOVEFILTERS(Trips), REMOVEFILTERS('Van plan'[Days])), "@a", [Late today], "@b", [Late, best days])
+			VAR _t = ADDCOLUMNS(_t0, "@k", RANKX(_t0, 'Van plan'[Town], , ASC) - 1)
+			VAR _signs = CONCATENATEX(_t, VAR _x = 28 + MOD([@k], 2) * 410 VAR _y = 100 + INT([@k] / 2) * 176
+			    VAR _a_Mon = CALCULATE(MAX('Van plan'[Mon]), REMOVEFILTERS(Trips), REMOVEFILTERS('Van plan'[Days]), 'Van plan'[Is today] = 1)
+			    VAR _a_Tue = CALCULATE(MAX('Van plan'[Tue]), REMOVEFILTERS(Trips), REMOVEFILTERS('Van plan'[Days]), 'Van plan'[Is today] = 1)
+			    VAR _a_Wed = CALCULATE(MAX('Van plan'[Wed]), REMOVEFILTERS(Trips), REMOVEFILTERS('Van plan'[Days]), 'Van plan'[Is today] = 1)
+			    VAR _a_Thu = CALCULATE(MAX('Van plan'[Thu]), REMOVEFILTERS(Trips), REMOVEFILTERS('Van plan'[Days]), 'Van plan'[Is today] = 1)
+			    VAR _a_Fri = CALCULATE(MAX('Van plan'[Fri]), REMOVEFILTERS(Trips), REMOVEFILTERS('Van plan'[Days]), 'Van plan'[Is today] = 1)
+			    VAR _b_Mon = CALCULATE(MAX('Van plan'[Mon]), REMOVEFILTERS(Trips), REMOVEFILTERS('Van plan'[Days]), 'Van plan'[Is best] = 1, 'Van plan'[Trips] = _n)
+			    VAR _b_Tue = CALCULATE(MAX('Van plan'[Tue]), REMOVEFILTERS(Trips), REMOVEFILTERS('Van plan'[Days]), 'Van plan'[Is best] = 1, 'Van plan'[Trips] = _n)
+			    VAR _b_Wed = CALCULATE(MAX('Van plan'[Wed]), REMOVEFILTERS(Trips), REMOVEFILTERS('Van plan'[Days]), 'Van plan'[Is best] = 1, 'Van plan'[Trips] = _n)
+			    VAR _b_Thu = CALCULATE(MAX('Van plan'[Thu]), REMOVEFILTERS(Trips), REMOVEFILTERS('Van plan'[Days]), 'Van plan'[Is best] = 1, 'Van plan'[Trips] = _n)
+			    VAR _b_Fri = CALCULATE(MAX('Van plan'[Fri]), REMOVEFILTERS(Trips), REMOVEFILTERS('Van plan'[Days]), 'Van plan'[Is best] = 1, 'Van plan'[Trips] = _n)
+			    RETURN "<rect x='" & _x & "' y='" & _y & "' width='394' height='162' rx='14' fill='#0B57A4'/><rect x='" & (_x + 5) & "' y='" & (_y + 5) & "' width='384' height='152' rx='10' fill='none' stroke='#FFF' stroke-width='2.5'/><g font-family='Bahnschrift,DIN,Segoe UI,Arial' fill='#FFF' font-weight='700'><text x='" & (_x + 20) & "' y='" & (_y + 36) & "' font-size='22'>" & 'Van plan'[Town] & "</text><text x='" & (_x + 374) & "' y='" & (_y + 38) & "' font-size='26' text-anchor='end'>" & FORMAT([@a] * 100, "0", "en-US") & " → <tspan fill='#FFC629'>" & FORMAT([@b] * 100, "0", "en-US") & "</tspan></text><text x='" & (_x + 20) & "' y='" & (_y + 80) & "' font-size='15'>Today</text><text x='" & (_x + 20) & "' y='" & (_y + 126) & "' font-size='15' fill='#FFC629'>Better</text></g>" & "<rect x='" & (_x + 104) & "' y='" & (_y + 57) & "' width='48' height='34' rx='6' fill='" & IF(_a_Mon = 1, "#FFFFFF", "#0A4A8C") & "'/><text x='" & (_x + 128) & "' y='" & (_y + 80) & "' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='15' font-weight='700' text-anchor='middle' fill='" & IF(_a_Mon = 1, "#20262E", "#6FA3D3") & "'>Mon</text>" & "<rect x='" & (_x + 158) & "' y='" & (_y + 57) & "' width='48' height='34' rx='6' fill='" & IF(_a_Tue = 1, "#FFFFFF", "#0A4A8C") & "'/><text x='" & (_x + 182) & "' y='" & (_y + 80) & "' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='15' font-weight='700' text-anchor='middle' fill='" & IF(_a_Tue = 1, "#20262E", "#6FA3D3") & "'>Tue</text>" & "<rect x='" & (_x + 212) & "' y='" & (_y + 57) & "' width='48' height='34' rx='6' fill='" & IF(_a_Wed = 1, "#FFFFFF", "#0A4A8C") & "'/><text x='" & (_x + 236) & "' y='" & (_y + 80) & "' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='15' font-weight='700' text-anchor='middle' fill='" & IF(_a_Wed = 1, "#20262E", "#6FA3D3") & "'>Wed</text>" & "<rect x='" & (_x + 266) & "' y='" & (_y + 57) & "' width='48' height='34' rx='6' fill='" & IF(_a_Thu = 1, "#FFFFFF", "#0A4A8C") & "'/><text x='" & (_x + 290) & "' y='" & (_y + 80) & "' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='15' font-weight='700' text-anchor='middle' fill='" & IF(_a_Thu = 1, "#20262E", "#6FA3D3") & "'>Thu</text>" & "<rect x='" & (_x + 320) & "' y='" & (_y + 57) & "' width='48' height='34' rx='6' fill='" & IF(_a_Fri = 1, "#FFFFFF", "#0A4A8C") & "'/><text x='" & (_x + 344) & "' y='" & (_y + 80) & "' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='15' font-weight='700' text-anchor='middle' fill='" & IF(_a_Fri = 1, "#20262E", "#6FA3D3") & "'>Fri</text>" & "<rect x='" & (_x + 104) & "' y='" & (_y + 103) & "' width='48' height='34' rx='6' fill='" & IF(_b_Mon = 1, "#FFC629", "#0A4A8C") & "'/><text x='" & (_x + 128) & "' y='" & (_y + 126) & "' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='15' font-weight='700' text-anchor='middle' fill='" & IF(_b_Mon = 1, "#20262E", "#6FA3D3") & "'>Mon</text>" & "<rect x='" & (_x + 158) & "' y='" & (_y + 103) & "' width='48' height='34' rx='6' fill='" & IF(_b_Tue = 1, "#FFC629", "#0A4A8C") & "'/><text x='" & (_x + 182) & "' y='" & (_y + 126) & "' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='15' font-weight='700' text-anchor='middle' fill='" & IF(_b_Tue = 1, "#20262E", "#6FA3D3") & "'>Tue</text>" & "<rect x='" & (_x + 212) & "' y='" & (_y + 103) & "' width='48' height='34' rx='6' fill='" & IF(_b_Wed = 1, "#FFC629", "#0A4A8C") & "'/><text x='" & (_x + 236) & "' y='" & (_y + 126) & "' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='15' font-weight='700' text-anchor='middle' fill='" & IF(_b_Wed = 1, "#20262E", "#6FA3D3") & "'>Wed</text>" & "<rect x='" & (_x + 266) & "' y='" & (_y + 103) & "' width='48' height='34' rx='6' fill='" & IF(_b_Thu = 1, "#FFC629", "#0A4A8C") & "'/><text x='" & (_x + 290) & "' y='" & (_y + 126) & "' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='15' font-weight='700' text-anchor='middle' fill='" & IF(_b_Thu = 1, "#20262E", "#6FA3D3") & "'>Thu</text>" & "<rect x='" & (_x + 320) & "' y='" & (_y + 103) & "' width='48' height='34' rx='6' fill='" & IF(_b_Fri = 1, "#FFC629", "#0A4A8C") & "'/><text x='" & (_x + 344) & "' y='" & (_y + 126) & "' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='15' font-weight='700' text-anchor='middle' fill='" & IF(_b_Fri = 1, "#20262E", "#6FA3D3") & "'>Fri</text>", "", [@k])
+			VAR _svg = "<svg xmlns='http://www.w3.org/2000/svg' width='860' height='450' viewBox='0 0 860 450'>" & "<text x='28' y='52' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='32' font-weight='700' fill='#20262E' text-anchor='start'>On which days should the van go?</text>" & "<text x='28' y='80' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='14' font-weight='400' fill='#52606B' text-anchor='start'>Late parcels out of 100, today and with better days. White: the van goes today. Yellow: when it should go</text>" & _signs & "</svg>"
+			RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(_svg, "%", "%25"), "#", "%23")
+		displayFolder: Graphics
+		lineageTag: ada808c4-86de-5c84-8036-5e76bc6f4457
+		dataCategory: ImageUrl
+
+	measure 'Graphic: one trip' =
+			VAR _n = [Trips chosen] VAR _a = [Late today] VAR _b = [Late, best days] VAR _e = _n - 2
+			VAR _svg = "<svg xmlns='http://www.w3.org/2000/svg' width='364' height='330' viewBox='0 0 364 330'>" & "<path d='M182,10 L352,304 H12Z' fill='#FFF' stroke='#D7263D' stroke-width='16' stroke-linejoin='round'/>" & "<text x='182' y='150' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='72' font-weight='700' fill='#20262E' text-anchor='middle'>" & FORMAT(_b * 100, "0", "en-US") & "</text>" & "<text x='182' y='180' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='16' font-weight='600' fill='#20262E' text-anchor='middle'>late out of 100</text>" & "<text x='182' y='206' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='15' font-weight='400' fill='#52606B' text-anchor='middle'>" & "today it is " & FORMAT(_a * 100, "0", "en-US") & "</text>" & "<text x='182' y='262' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='17' font-weight='700' fill='#0B57A4' text-anchor='middle'>" & SWITCH(_e, 0, "with no extra trips", 1, "with 1 extra trip a week", "with " & _e & " extra trips a week") & "</text>" & "<text x='182' y='284' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='14' font-weight='400' fill='#52606B' text-anchor='middle'>per town</text>" & "</svg>"
+			RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(_svg, "%", "%25"), "#", "%23")
+		displayFolder: Graphics
+		lineageTag: 971dcb10-21f1-50f4-9cf1-946304e86ca0
+		dataCategory: ImageUrl
+
+	measure 'Graphic: steps' =
+			VAR _n = [Trips chosen]
+			VAR _t = ADDCOLUMNS({2, 3, 4, 5}, "@v", VAR _k = [Value] RETURN CALCULATE([Late with these days], REMOVEFILTERS(Trips), REMOVEFILTERS('Van plan'[Days]), 'Van plan'[Is best] = 1, 'Van plan'[Trips] = _k))
+			VAR _m = [Late today]
+			VAR _bars = CONCATENATEX(_t, VAR _x = 104 + ([Value] - 2) * 66 VAR _h = INT(DIVIDE([@v], _m) * 136) RETURN
+			    "<rect x='" & _x & "' y='" & (240 - _h) & "' width='50' height='" & _h & "' rx='4' fill='" & IF([Value] = _n, "#FFC629", "#0B57A4") & "'/><g font-family='Bahnschrift,DIN,Segoe UI,Arial' font-weight='700' text-anchor='middle' fill='#20262E'><text x='" & (_x + 25) & "' y='" & (232 - _h) & "' font-size='17'>" & FORMAT([@v] * 100, "0", "en-US") & "</text><text x='" & (_x + 25) & "' y='262' font-size='16'>" & [Value] & "</text></g>", "")
+			VAR _svg = "<svg xmlns='http://www.w3.org/2000/svg' width='364' height='330' viewBox='0 0 364 330'>" & "<rect x='2' y='2' width='360' height='326' rx='12' fill='#FFF'/>" & "<text x='24' y='38' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='20' font-weight='700' fill='#20262E' text-anchor='start'>The third trip does the work</text>" & "<text x='24' y='60' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='13' font-weight='400' fill='#52606B' text-anchor='start'>Late parcels out of 100, by trips a week</text>" & "<rect x='26' y='104' width='50' height='136' rx='4' fill='#4B5159'/>" & "<text x='51' y='96' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='17' font-weight='700' fill='#20262E' text-anchor='middle'>" & FORMAT(_m * 100, "0", "en-US") & "</text>" & "<text x='51' y='262' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='14' font-weight='600' fill='#20262E' text-anchor='middle'>today</text>" & _bars & "<text x='24' y='296' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='12' font-weight='400' fill='#52606B' text-anchor='start'>Worked out from scans alone. The days were chosen on</text>" & "<text x='24' y='312' font-family='Bahnschrift,DIN,Segoe UI,Arial' font-size='12' font-weight='400' fill='#52606B' text-anchor='start'>December to July, and tested on August to November.</text>" & "</svg>"
+			RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(_svg, "%", "%25"), "#", "%23")
+		displayFolder: Graphics
+		lineageTag: 452beaa5-b3f5-5381-a880-28af58afcf1e
+		dataCategory: ImageUrl
+
+	column Town
+		dataType: string
+		lineageTag: 6d04bde7-bd30-5bf6-b5fd-e1e2d16c5a14
+		summarizeBy: none
+		sourceColumn: town
+
+	column Trips
+		dataType: int64
+		isHidden
+		lineageTag: cf171d2f-e677-5656-8701-c02061aa6505
+		summarizeBy: none
+		sourceColumn: trips
+
+	column Days
+		dataType: string
+		lineageTag: 08dd6095-c1d6-5790-97de-8ae22e9ab0b0
+		summarizeBy: none
+		sourceColumn: days
+
+	column Mon
+		dataType: int64
+		isHidden
+		lineageTag: b12d1be5-b611-5c33-b936-7e836a4adace
+		summarizeBy: none
+		sourceColumn: mon
+
+	column Tue
+		dataType: int64
+		isHidden
+		lineageTag: 77d8ab14-177a-5a5b-9fec-380e53b8580d
+		summarizeBy: none
+		sourceColumn: tue
+
+	column Wed
+		dataType: int64
+		isHidden
+		lineageTag: 8273aaa4-25f7-5010-8f61-d3460045060c
+		summarizeBy: none
+		sourceColumn: wed
+
+	column Thu
+		dataType: int64
+		isHidden
+		lineageTag: 76a77b33-8cdd-52ed-a2eb-a3c67ca08021
+		summarizeBy: none
+		sourceColumn: thu
+
+	column Fri
+		dataType: int64
+		isHidden
+		lineageTag: d9e69701-09d8-55d0-9ee3-d0ad2e10f8e2
+		summarizeBy: none
+		sourceColumn: fri
+
+	column 'Is today'
+		dataType: int64
+		isHidden
+		lineageTag: efdba1dd-8932-51bc-930e-c5dc4b72b14c
+		summarizeBy: none
+		sourceColumn: is_today
+
+	column 'Is best'
+		dataType: int64
+		isHidden
+		lineageTag: ce42d9f3-d3a6-5ff2-960d-d7f52f1c809c
+		summarizeBy: none
+		sourceColumn: is_best
+
+	column 'Late share'
+		dataType: double
+		isHidden
+		lineageTag: 1707fc85-1670-5c99-98dc-cdd5cf235517
+		summarizeBy: none
+		sourceColumn: late_share
+
+	column Parcels
+		dataType: int64
+		isHidden
+		lineageTag: 52751f37-1b73-5de0-80df-b41c232e674f
+		summarizeBy: none
+		sourceColumn: parcels
+
+	partition 'Van plan' = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Database(Server, Database),
+				    View = Source{[Schema="report", Item="van_plan"]}[Data]
+				in
+				    View

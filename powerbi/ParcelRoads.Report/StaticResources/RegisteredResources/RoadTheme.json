@@ -1,0 +1,82 @@
+{
+  "name": "RoadTheme",
+  "dataColors": [
+    "#0B57A4",
+    "#FFC629",
+    "#D7263D",
+    "#4B5159",
+    "#6FA3D3",
+    "#8A939B",
+    "#F4E2BC",
+    "#20262E"
+  ],
+  "background": "#DDEDF3",
+  "foreground": "#20262E",
+  "foregroundNeutralSecondary": "#52606B",
+  "tableAccent": "#0B57A4",
+  "textClasses": {
+    "title": {
+      "fontFace": "DIN",
+      "fontSize": 11,
+      "color": "#20262E"
+    },
+    "label": {
+      "fontFace": "DIN",
+      "fontSize": 10,
+      "color": "#20262E"
+    },
+    "callout": {
+      "fontFace": "DIN",
+      "fontSize": 22,
+      "color": "#20262E"
+    }
+  },
+  "visualStyles": {
+    "*": {
+      "*": {
+        "background": [
+          {
+            "show": false
+          }
+        ],
+        "border": [
+          {
+            "show": false
+          }
+        ],
+        "visualHeader": [
+          {
+            "show": false
+          }
+        ]
+      }
+    },
+    "page": {
+      "*": {
+        "background": [
+          {
+            "color": {
+              "solid": {
+                "color": "#DDEDF3"
+              }
+            },
+            "transparency": 0
+          }
+        ],
+        "outspace": [
+          {
+            "color": {
+              "solid": {
+                "color": "#DDEDF3"
+              }
+            },
+            "transparency": 0
+          }
+        ]
+      }
+    }
+  },
+  "foregroundNeutralTertiary": "#52606B",
+  "backgroundLight": "#FFFFFF",
+  "backgroundNeutral": "#B7CDD8"
+}
